@@ -9,53 +9,57 @@ const filterButtons = document.querySelectorAll('.filter-btn');
 let todos = [];
 let currentFilter = 'all';
 
-async function api(url, options) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  if (!res.ok && res.status !== 204) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed: ${res.status}`);
+const STORAGE_KEY = 'todos';
+
+function loadStoredTodos() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
   }
-  return res.status === 204 ? null : res.json();
+}
+
+function saveStoredTodos() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+}
+
+function nextId() {
+  return todos.reduce((max, t) => Math.max(max, t.id), 0) + 1;
 }
 
 async function loadTodos() {
-  todos = await api('/api/todos');
+  todos = loadStoredTodos();
   render();
 }
 
 async function addTodo(title) {
-  const todo = await api('/api/todos', {
-    method: 'POST',
-    body: JSON.stringify({ title }),
-  });
+  const todo = {
+    id: nextId(),
+    title,
+    completed: false,
+    createdAt: new Date().toISOString(),
+  };
   todos.unshift(todo);
+  saveStoredTodos();
   render();
 }
 
 async function toggleTodo(id, completed) {
-  const updated = await api(`/api/todos/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ completed }),
-  });
-  todos = todos.map((t) => (t.id === id ? updated : t));
+  todos = todos.map((t) => (t.id === id ? { ...t, completed } : t));
+  saveStoredTodos();
   render();
 }
 
 async function renameTodo(id, title) {
-  const updated = await api(`/api/todos/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ title }),
-  });
-  todos = todos.map((t) => (t.id === id ? updated : t));
+  todos = todos.map((t) => (t.id === id ? { ...t, title } : t));
+  saveStoredTodos();
   render();
 }
 
 async function deleteTodo(id) {
-  await api(`/api/todos/${id}`, { method: 'DELETE' });
   todos = todos.filter((t) => t.id !== id);
+  saveStoredTodos();
   render();
 }
 
